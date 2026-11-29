@@ -4,6 +4,7 @@ import { ApiError, getJson, postJson } from './api.js';
 import TariffsPage from './TariffsPage.jsx';
 import ProfilePage from './ProfilePage.jsx';
 import SpeedTestPage from './SpeedTestPage.jsx';
+import AdminPage from './AdminPage.jsx';
 import { mergeTariffData } from './tariffData.js';
 import { formatMoney, formatDate, formatProfilePhone } from './formatters.js';
 import './Dashboard.css';
@@ -37,6 +38,17 @@ const PENDING_TARIFF_SWITCH_KEY = 'pendingTariffSwitch';
 const PAYMENT_POLL_INTERVAL = 3000;
 const PAYMENT_POLL_ATTEMPTS = 20;
 
+function hasAdminRole() {
+  try {
+    const token = localStorage.getItem('accessToken')?.split('.')[1];
+    if (!token) return false;
+    const payload = JSON.parse(atob(token.replace(/-/g, '+').replace(/_/g, '/')));
+    return Array.isArray(payload.roles) && payload.roles.some((role) => role === 'ADMIN' || role === 'ROLE_ADMIN');
+  } catch {
+    return false;
+  }
+}
+
 function getPendingTariffSwitch() {
   try {
     return JSON.parse(localStorage.getItem(PENDING_TARIFF_SWITCH_KEY) || 'null');
@@ -56,7 +68,14 @@ function getGreeting() {
 }
 
 function Dashboard({ onLogout }) {
-  const [currentPage, setCurrentPage] = useState('home');
+  const [currentPage, setCurrentPage] = useState(() => {
+    if (window.location.pathname === '/admin' && hasAdminRole()) return 'admin';
+    if (window.location.pathname === '/admin/setup' && import.meta.env.DEV) return 'admin-setup';
+    return 'home';
+  });
+  const isAdmin = hasAdminRole();
+  const [adminAccessLoading, setAdminAccessLoading] = useState(false);
+  const [adminAccessError, setAdminAccessError] = useState('');
   const [tariffs, setTariffs] = useState([]);
   const [subscriptions, setSubscriptions] = useState([]);
   const [tariffsMessage, setTariffsMessage] = useState('');
@@ -80,14 +99,22 @@ function Dashboard({ onLogout }) {
 
   const showPage = (page) => {
     setError('');
+    if (window.location.pathname.startsWith('/admin')) window.history.replaceState({}, '', '/');
     setCurrentPage(page);
     loadData(false);
     if (page === 'tariffs' || page === 'profile') loadSubscriptions();
   };
 
+  useEffect(() => {
+    if (currentPage === 'home' && window.location.pathname.startsWith('/admin')) {
+      window.history.replaceState({}, '', '/');
+    }
+  }, [currentPage]);
+
   const handleError = useCallback((requestError) => {
     if (requestError instanceof ApiError && requestError.status === 401
       && !localStorage.getItem('refreshToken')) {
+      if (window.location.pathname.startsWith('/admin')) window.history.replaceState({}, '', '/');
       onLogout();
       return;
     }
@@ -531,7 +558,27 @@ function Dashboard({ onLogout }) {
       // Локальный выход должен работать, даже если сервер недоступен
     } finally {
       localStorage.removeItem(PENDING_PAYMENT_KEY);
+      if (window.location.pathname.startsWith('/admin')) window.history.replaceState({}, '', '/');
       onLogout();
+    }
+  };
+
+  const enableAdminAccess = async () => {
+    setAdminAccessLoading(true);
+    setAdminAccessError('');
+    try {
+      await postJson('/api/users/admin', undefined, { auth: true });
+      const refreshToken = localStorage.getItem('refreshToken');
+      if (!refreshToken) throw new Error('Права выданы. Выйдите из аккаунта и войдите снова.');
+      const tokens = await postJson('/api/auth/refresh', { refreshToken });
+      localStorage.setItem('accessToken', tokens.accessToken);
+      localStorage.setItem('refreshToken', tokens.refreshToken);
+      window.location.replace('/admin');
+    } catch (requestError) {
+      setAdminAccessError(requestError.status === 404
+        ? 'Выдача роли доступна только при запуске бэкенда с профилем dev.'
+        : requestError.message || 'Не удалось включить админку.');
+      setAdminAccessLoading(false);
     }
   };
 
@@ -548,7 +595,7 @@ function Dashboard({ onLogout }) {
   return (
     <div className="dashboard-page">
       <Helmet>
-        <title>{currentPage === 'speedtest' ? 'Тест скорости' : currentPage === 'profile' ? 'Профиль' : currentPage === 'tariffs' ? 'Тарифы' : 'Главная'}</title>
+        <title>{currentPage === 'admin' ? 'Админ-панель' : currentPage === 'admin-setup' ? 'Доступ к админке' : currentPage === 'speedtest' ? 'Тест скорости' : currentPage === 'profile' ? 'Профиль' : currentPage === 'tariffs' ? 'Тарифы' : 'Главная'}</title>
       </Helmet>
 
       <header className="dashboard-header">
@@ -594,6 +641,41 @@ function Dashboard({ onLogout }) {
           </div>
         </div>
       </header>
+      {currentPage === 'admin-setup' && import.meta.env.DEV && (
+        <main className="dashboard-main admin-setup-page">
+          <div className="admin-setup-layout">
+            <section className="admin-setup-card">
+              <span className="admin-setup-icon" aria-hidden="true">✦</span>
+              <p className="eyebrow">Режим разработки</p>
+              <h1>Доступ к админке</h1>
+              <p className="admin-setup-description">
+                {isAdmin
+                  ? 'Права администратора уже подключены к вашему аккаунту. Можно перейти к управлению тарифами.'
+                  : 'Включите права администратора для своего аккаунта, чтобы управлять тарифами.'}
+              </p>
+              <div className={`admin-setup-status ${isAdmin ? 'admin-setup-status-active' : ''}`}>
+                <span className="admin-setup-status-dot" aria-hidden="true" />
+                {isAdmin ? 'Доступ открыт' : 'Доступ ещё не подключён'}
+              </div>
+              {adminAccessError && <p className="dashboard-admin-error" role="alert">{adminAccessError}</p>}
+              {isAdmin
+                ? <button className="admin-setup-button" type="button" onClick={() => window.location.replace('/admin')}>Открыть админку <span aria-hidden="true">→</span></button>
+                : <button className="admin-setup-button" type="button" onClick={enableAdminAccess} disabled={adminAccessLoading}>{adminAccessLoading ? 'Подключаем…' : 'Включить админку'} <span aria-hidden="true">→</span></button>}
+            </section>
+            <aside className="admin-setup-info" aria-label="Возможности администратора">
+              <div className="admin-setup-info-decoration" aria-hidden="true" />
+              <p className="admin-setup-info-label">Администрирование</p>
+              <h2>Тарифы под вашим контролем</h2>
+              <p className="admin-setup-info-description">Все изменения в тарифах появятся в каталоге после сохранения.</p>
+              <ul className="admin-setup-features">
+                <li><span aria-hidden="true">01</span> Создание тарифов</li>
+                <li><span aria-hidden="true">02</span> Изменение условий и цены</li>
+                <li><span aria-hidden="true">03</span> Архивирование и восстановление</li>
+              </ul>
+            </aside>
+          </div>
+        </main>
+      )}
 
       <main id="dashboard" className="dashboard-main" hidden={currentPage !== 'home'}>
         <div className="welcome-row">
@@ -747,6 +829,7 @@ function Dashboard({ onLogout }) {
         subscriptionsError={subscriptionsError}
       />
       {currentPage === 'speedtest' && <SpeedTestPage key={profile?.id || 'loading'} userId={profile?.id} />}
+      {currentPage === 'admin' && isAdmin && <AdminPage onTariffsChanged={loadTariffs} />}
     </div>
   );
 }

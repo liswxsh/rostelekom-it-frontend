@@ -19,8 +19,8 @@ function TariffsPage({
     }
   }, [switchTarget]);
 
-  const currentOptions = getTariffOptions(activeSubscription);
-  const selectedOptions = getTariffOptions(switchTarget);
+  const currentOptions = getTariffOptions(activeSubscription, tariffs);
+  const selectedOptions = getTariffOptions(switchTarget, tariffs);
   const currentFeatures = currentOptions?.features || [];
   const selectedFeatures = selectedOptions?.features || [];
   const comparedFeatures = [...new Set([...currentFeatures, ...selectedFeatures])];
@@ -73,7 +73,7 @@ function TariffsPage({
               {tariffs.map((tariff) => {
                 const connected = subscriptions.find((item) => item.tariffId === tariff.id && item.status === 'ACTIVE');
                 const suspended = suspendedSubscriptions.find((item) => item.tariffId === tariff.id);
-                return <article className={`tariff-card tariff-${TARIFF_ACCENTS[tariff.name] || TARIFF_CATEGORY_ACCENTS[tariff.category] || 'purple'}`} key={tariff.id || tariff.name}>
+                return <article className={`tariff-card tariff-${tariff.accent || TARIFF_ACCENTS[tariff.name] || TARIFF_CATEGORY_ACCENTS[tariff.category] || 'purple'}`} key={tariff.id || tariff.name}>
                   <p className="card-label">{TARIFF_CATEGORY_LABELS[tariff.category] || 'Тариф'}</p>
                   <h2>{tariff.name}</h2>
                   <p className="tariff-description">{tariff.description || 'Описание тарифа пока не указано.'}</p>

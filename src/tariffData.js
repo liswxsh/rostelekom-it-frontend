@@ -1,4 +1,5 @@
 import { formatMoney } from './formatters.js';
+import { parseTariffDetails } from './tariffDetails.js';
 
 const TARIFFS = [
   {
@@ -110,28 +111,33 @@ const TARIFFS = [
 
 function mergeTariffData(apiTariff) {
   const localTariff = TARIFFS.find((tariff) => tariff.name === apiTariff.name) || {};
+  const details = parseTariffDetails(apiTariff.description || '');
+  const hasDetails = details.speed || details.features.length > 0;
   return {
     ...localTariff,
     ...apiTariff,
-    accent: localTariff.accent || 'purple',
-    features: localTariff.features || [],
-    description: apiTariff.description || localTariff.description || 'Тариф для связи и интернета.',
-    period: apiTariff.billingPeriod === 'MONTH' ? 'в месяц' : localTariff.period,
+    accent: details.accent || localTariff.accent || 'purple',
+    speed: details.speed || localTariff.speed || '',
+    features: hasDetails ? details.features : localTariff.features || [],
+    description: details.description || localTariff.description || 'Тариф для связи и интернета.',
+    period: BILLING_PERIOD_LABELS[apiTariff.billingPeriod] || localTariff.period,
     priceLabel: formatMoney(apiTariff.price, apiTariff.currency),
   };
 }
 
-function getTariffOptions(tariff) {
-  const details = TARIFFS.find((item) => item.name === tariff?.name || item.name === tariff?.tariffName);
+function getTariffOptions(tariff, catalog = []) {
+  const details = catalog.find((item) => item.id === tariff?.tariffId || item.id === tariff?.id)
+    || catalog.find((item) => item.name === tariff?.name || item.name === tariff?.tariffName)
+    || TARIFFS.find((item) => item.name === tariff?.name || item.name === tariff?.tariffName);
   if (!details) return null;
 
   const speed = details.speed;
-  const sms = details.features.find((feature) => /^(\d+|Безлимит) SMS$/i.test(feature));
+  const sms = details.features?.find((feature) => /^(\d+|Безлимит) SMS$/i.test(feature));
   return {
-    gigabytes: /Безлимит\s+ГБ/i.test(speed) ? Infinity : Number(speed.match(/(\d+)\s*ГБ/i)?.[1] ?? NaN),
-    minutes: /Безлимит\s+(?:ГБ\s+и\s+)?минут/i.test(speed) ? Infinity : Number(speed.match(/(\d+)\s*минут/i)?.[1] ?? NaN),
+    gigabytes: /Безлимит\s+ГБ/i.test(speed) ? Infinity : Number(speed?.match(/(\d+)\s*ГБ/i)?.[1] ?? NaN),
+    minutes: /Безлимит\s+(?:ГБ\s+и\s+)?минут/i.test(speed) ? Infinity : Number(speed?.match(/(\d+)\s*минут/i)?.[1] ?? NaN),
     sms: sms?.startsWith('Безлимит') ? Infinity : Number(sms?.match(/\d+/)?.[0] ?? NaN),
-    features: details.features.filter((feature) => feature !== sms),
+    features: (details.features || []).filter((feature) => feature !== sms),
   };
 }
 
@@ -173,6 +179,7 @@ const TARIFF_ACCENTS = {
 
 const BILLING_PERIOD_LABELS = {
   MONTH: 'в месяц',
+  MINUTE: 'в минуту',
 };
 
 export { mergeTariffData, getTariffOptions, allowanceText, allowanceChange,

@@ -60,7 +60,7 @@ function ProfilePage({
                 <span className="profile-tariff-icon">⌁</span>
                 <div>
                   <strong>{activeSubscription.tariffName}</strong>
-                  <p>{formatMoney(activeSubscription.price, activeSubscription.currency)} в месяц · Следующее списание {formatDate(activeSubscription.nextChargeAt)}</p>
+                  <p>{formatMoney(activeSubscription.price, activeSubscription.currency)} {activeSubscription.billingPeriod === 'MINUTE' ? 'в минуту' : 'в месяц'} · Следующее списание {formatDate(activeSubscription.nextChargeAt)}</p>
                 </div>
               </div>
             ) : suspendedSubscriptions.length > 0 ? (
