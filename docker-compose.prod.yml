@@ -1,0 +1,9 @@
+services:
+  frontend:
+    build: .
+    restart: unless-stopped
+    environment:
+      FRONTEND_GATEWAY: ${FRONTEND_GATEWAY:-host.docker.internal:8091}
+      NGINX_ENVSUBST_FILTER: "^FRONTEND_GATEWAY"
+    ports:
+      - "${FRONTEND_BIND_ADDRESS:-0.0.0.0}:${FRONTEND_PORT:-8088}:80"
