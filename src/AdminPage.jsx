@@ -3,12 +3,13 @@ import { getJson, requestJson } from './api.js';
 import { formatMoney } from './formatters.js';
 import { mergeTariffData } from './tariffData.js';
 import { ACCENT_LABELS, buildTariffDescription } from './tariffDetails.js';
+import AdminUsers from './AdminUsers.jsx';
 import './AdminPage.css';
 
 const EMPTY_FORM = { name: '', description: '', speed: '', features: '', accent: 'purple', price: '', billingPeriod: 'MONTH' };
 const PERIODS = { MONTH: 'в месяц', MINUTE: 'в минуту' };
 
-function AdminPage({ onTariffsChanged }) {
+function AdminPage({ isRoot = false, onTariffsChanged }) {
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [tariffs, setTariffs] = useState([]);
@@ -260,10 +261,7 @@ function AdminPage({ onTariffsChanged }) {
         </dialog>
       )}
 
-      <section className="admin-card admin-info" aria-labelledby="admin-users-title">
-        <h2 id="admin-users-title">Администраторы</h2>
-        <p>Бэкенд пока не позволяет назначать администратором другого пользователя. Доступный в режиме разработки запрос <code>POST /api/users/admin</code> выдаёт роль только тому, кто отправил запрос.</p>
-      </section>
+      <AdminUsers isRoot={isRoot} />
     </main>
   );
 }

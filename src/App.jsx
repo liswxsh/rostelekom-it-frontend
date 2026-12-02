@@ -73,11 +73,22 @@ function FieldError({ id, message }) {
   return <p id={id} className="field-error" role="alert">{message}</p>;
 }
 
+function getSessionIdentity(token) {
+  if (!token) return '';
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return JSON.stringify([payload.sub || payload.userId || token, [...(payload.roles || [])].sort()]);
+  } catch {
+    return token;
+  }
+}
+
 function App() {
   const [step, setStep] = useState('phone');
   const [isAuthenticated, setIsAuthenticated] = useState(
     Boolean(localStorage.getItem('accessToken')),
   );
+  const [sessionIdentity, setSessionIdentity] = useState(() => getSessionIdentity(localStorage.getItem('accessToken')));
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [devCode, setDevCode] = useState('');
@@ -90,6 +101,33 @@ function App() {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [middleName, setMiddleName] = useState('');
+
+  useEffect(() => {
+    const syncSession = (event) => {
+      if (event.storageArea !== localStorage || (event.key !== 'accessToken' && event.key !== null)) return;
+      const token = localStorage.getItem('accessToken');
+      const identity = getSessionIdentity(token);
+      if (identity === sessionIdentity) return;
+
+      setSessionIdentity(identity);
+      setIsAuthenticated(Boolean(token));
+      setStep('phone');
+      setPhone('');
+      setCode('');
+      setDevCode('');
+      setError('');
+      setErrorDetails([]);
+      setFieldErrors({});
+      setIsLoading(false);
+      setRetryAfterSeconds(0);
+      setRegistrationToken('');
+      setFirstName('');
+      setLastName('');
+      setMiddleName('');
+    };
+    window.addEventListener('storage', syncSession);
+    return () => window.removeEventListener('storage', syncSession);
+  }, [sessionIdentity]);
 
   const showRequestError = (requestError) => {
     const receivedErrors = requestError instanceof ApiError ? requestError.fieldErrors : {};
@@ -224,6 +262,7 @@ function App() {
   const saveTokens = (tokens) => {
     localStorage.setItem('accessToken', tokens.accessToken);
     localStorage.setItem('refreshToken', tokens.refreshToken);
+    setSessionIdentity(getSessionIdentity(tokens.accessToken));
     setIsAuthenticated(true);
   };
 
@@ -301,6 +340,7 @@ function App() {
     localStorage.removeItem('refreshToken');
     localStorage.removeItem('pendingPaymentId');
     localStorage.removeItem('pendingTariffSwitch');
+    setSessionIdentity('');
     setIsAuthenticated(false);
     setStep('phone');
     setPhone('');
@@ -318,7 +358,7 @@ function App() {
   }, []);
 
   if (isAuthenticated) {
-    return <Dashboard onLogout={logout} />;
+    return <Dashboard key={sessionIdentity} onLogout={logout} />;
   }
 
   return (

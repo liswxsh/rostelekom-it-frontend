@@ -1,10 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { HelmetProvider } from 'react-helmet-async';
 import App from './App.jsx';
 
-vi.mock('./Dashboard.jsx', () => ({ default: () => <div>Личный кабинет открыт</div> }));
+vi.mock('./Dashboard.jsx', () => ({
+  default: function MockDashboard() {
+    const [initialToken] = useState(() => localStorage.getItem('accessToken'));
+    return <div><span>Личный кабинет открыт</span><span data-testid="account-token">{initialToken}</span></div>;
+  },
+}));
 
 const ok = (data) => ({ status: 200, ok: true, json: async () => data });
 const renderApp = () => render(<HelmetProvider><App /></HelmetProvider>);
@@ -107,5 +113,30 @@ describe('вход и регистрация', () => {
       registrationToken: 'registration', lastName: 'Иванова', firstName: 'Елизавета', middleName: null,
     });
     await screen.findByText('Личный кабинет открыт');
+  });
+
+  it('обновляет аккаунт в первой вкладке после входа во второй', () => {
+    localStorage.setItem('accessToken', 'first-account');
+    renderApp();
+    expect(screen.getByTestId('account-token').textContent).toBe('first-account');
+
+    localStorage.setItem('accessToken', 'second-account');
+    act(() => window.dispatchEvent(new StorageEvent('storage', {
+      key: 'accessToken', oldValue: 'first-account', newValue: 'second-account', storageArea: localStorage,
+    })));
+
+    expect(screen.getByTestId('account-token').textContent).toBe('second-account');
+  });
+
+  it('показывает вход после выхода в другой вкладке', () => {
+    localStorage.setItem('accessToken', 'first-account');
+    renderApp();
+
+    localStorage.removeItem('accessToken');
+    act(() => window.dispatchEvent(new StorageEvent('storage', {
+      key: 'accessToken', oldValue: 'first-account', newValue: null, storageArea: localStorage,
+    })));
+
+    expect(screen.getByRole('heading', { name: 'Вход в личный кабинет' })).toBeTruthy();
   });
 });

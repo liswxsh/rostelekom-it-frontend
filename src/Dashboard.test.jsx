@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HelmetProvider } from 'react-helmet-async';
-import { getJson, postJson } from './api.js';
+import { ApiError, getJson, postJson } from './api.js';
 import Dashboard from './Dashboard.jsx';
+
+vi.mock('./AdminPage.jsx', () => ({ default: ({ isRoot }) => <div>Админ-панель тест: {isRoot ? 'ROOT' : 'ADMIN'}</div> }));
 
 vi.mock('./api.js', async (importOriginal) => ({
   ...(await importOriginal()), getJson: vi.fn(), postJson: vi.fn(),
@@ -14,9 +16,12 @@ const renderDashboard = (onLogout = vi.fn()) => render(<HelmetProvider><Dashboar
 
 describe('личный кабинет', () => {
   beforeEach(() => {
+    localStorage.clear();
+    window.history.replaceState({}, '', '/');
     getJson.mockReset();
     postJson.mockReset();
     getJson.mockImplementation((path) => {
+      if (path.startsWith('/api/admin/admins')) return Promise.resolve({ content: [], page: { totalPages: 1 } });
       if (path === '/api/users/me') return Promise.resolve({ id: 'user-1', firstName: 'Елизавета' });
       if (path === '/api/billing/accounts/me') return Promise.resolve(account);
       if (path.includes('/transactions')) return Promise.resolve({ content: [] });
@@ -24,6 +29,40 @@ describe('личный кабинет', () => {
       if (path.includes('/tariffs?')) return Promise.resolve({ content: [] });
       throw new Error(`Неожиданный запрос: ${path}`);
     });
+  });
+
+  it('открывает скрытую админку только с ролью из токена', async () => {
+    window.history.replaceState({}, '', '/admin');
+    const { unmount } = renderDashboard();
+    await screen.findByText('Текущий баланс');
+    expect(window.location.pathname).toBe('/');
+    expect(screen.queryByText(/Админ-панель тест/)).toBeNull();
+    unmount();
+
+    localStorage.setItem('accessToken', `x.${btoa(JSON.stringify({ roles: ['ADMIN', 'ROOT'] }))}.x`);
+    window.history.replaceState({}, '', '/admin');
+    renderDashboard();
+    expect(await screen.findByText('Админ-панель тест: ROOT')).toBeTruthy();
+  });
+
+  it('не выдаёт роль через старый адрес /admin/setup', async () => {
+    window.history.replaceState({}, '', '/admin/setup');
+    renderDashboard();
+    await screen.findByText('Текущий баланс');
+    expect(window.location.pathname).toBe('/');
+    expect(postJson).not.toHaveBeenCalledWith('/api/users/admin', expect.anything(), expect.anything());
+  });
+
+  it('закрывает админку, если бэкенд отозвал права', async () => {
+    localStorage.setItem('accessToken', `x.${btoa(JSON.stringify({ roles: ['ADMIN'] }))}.x`);
+    window.history.replaceState({}, '', '/admin');
+    getJson.mockImplementation((path) => path.startsWith('/api/admin/admins')
+      ? Promise.reject(new ApiError('Нет доступа', { status: 403 }))
+      : Promise.resolve({ content: [] }));
+    renderDashboard();
+    await screen.findByText('Нет доступа к админке.');
+    expect(window.location.pathname).toBe('/admin');
+    expect(screen.queryByText(/Админ-панель тест/)).toBeNull();
   });
 
   it('показывает счёт и профиль, даже если история операций недоступна', async () => {
