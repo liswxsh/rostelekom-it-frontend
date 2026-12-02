@@ -25,6 +25,44 @@ describe('вход и регистрация', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it('не блокирует повторную попытку, если сервис недоступен', async () => {
+    fetch.mockResolvedValueOnce({
+      status: 503,
+      ok: false,
+      headers: { get: () => '32' },
+      json: async () => ({}),
+    });
+    const user = userEvent.setup();
+    renderApp();
+    await user.type(screen.getByLabelText('Номер телефона'), '9001234567');
+    await user.click(screen.getByRole('button', { name: 'Получить код' }));
+
+    expect(await screen.findByText('Сервис временно недоступен. Попробуйте позже.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Получить код' }).disabled).toBe(false);
+  });
+
+  it('сбрасывает ожидание после смены номера', async () => {
+    fetch.mockResolvedValueOnce({
+      status: 429,
+      ok: false,
+      headers: { get: () => '30' },
+      json: async () => ({}),
+    }).mockResolvedValueOnce(ok({ phone: '+79007654321', code: '123456', resendAfterSeconds: 30 }));
+    const user = userEvent.setup();
+    renderApp();
+    const phoneInput = screen.getByLabelText('Номер телефона');
+    await user.type(phoneInput, '9001234567');
+    await user.click(screen.getByRole('button', { name: 'Получить код' }));
+    await screen.findByRole('button', { name: 'Повторить через 30 сек.' });
+
+    await user.clear(phoneInput);
+    await user.type(phoneInput, '9007654321');
+    await user.click(screen.getByRole('button', { name: 'Получить код' }));
+
+    await screen.findByText('Введите код из СМС');
+    expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ phone: '+79007654321' });
+  });
+
   it('отправляет телефон и шестизначный код, затем сохраняет токены', async () => {
     fetch.mockResolvedValueOnce(ok({ phone: '+79001234567', code: '123456', resendAfterSeconds: 30 }))
       .mockResolvedValueOnce(ok({ accessToken: 'access', refreshToken: 'refresh' }));

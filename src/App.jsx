@@ -142,7 +142,7 @@ function App() {
       setRetryAfterSeconds(Number(challenge.resendAfterSeconds) || 0);
       setStep('code');
     } catch (requestError) {
-      if (requestError instanceof ApiError && requestError.retryAfterSeconds > 0) {
+      if (requestError instanceof ApiError && requestError.status === 429 && requestError.retryAfterSeconds > 0) {
         setRetryAfterSeconds(requestError.retryAfterSeconds);
       } else {
         showRequestError(requestError);
@@ -167,7 +167,7 @@ function App() {
       setRetryAfterSeconds(Number(challenge.resendAfterSeconds) || 0);
     } catch (requestError) {
       showRequestError(requestError);
-      if (requestError instanceof ApiError && requestError.retryAfterSeconds > 0) {
+      if (requestError instanceof ApiError && requestError.status === 429 && requestError.retryAfterSeconds > 0) {
         setRetryAfterSeconds(requestError.retryAfterSeconds);
       }
     } finally {
@@ -377,7 +377,9 @@ function App() {
                 maxLength={18}
                 value={phone}
                 onChange={(event) => {
-                  setPhone(formatPhone(event.target.value));
+                  const nextPhone = formatPhone(event.target.value);
+                  if (nextPhone !== phone) setRetryAfterSeconds(0);
+                  setPhone(nextPhone);
                   setError('');
                   setErrorDetails([]);
                   setFieldErrors((current) => ({ ...current, phone: '' }));
