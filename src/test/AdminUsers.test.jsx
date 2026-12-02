@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { getJson, requestJson } from './api.js';
-import AdminUsers from './AdminUsers.jsx';
+import { getJson, requestJson } from '../api.js';
+import AdminUsers from '../AdminUsers.jsx';
 
-vi.mock('./api.js', () => ({ getJson: vi.fn(), requestJson: vi.fn() }));
+vi.mock('../api.js', () => ({ getJson: vi.fn(), requestJson: vi.fn() }));
 
 const root = { id: 'root-id', phone: '+79000000000', firstName: 'Ирина', lastName: 'Иванова', roles: ['ADMIN', 'ROOT'] };
 const candidate = { id: 'user-id', phone: '+79001234567', firstName: 'Анна', lastName: 'Петрова', roles: ['USER'] };

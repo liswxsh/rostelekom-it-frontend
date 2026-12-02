@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, getJson, postJson } from './api.js';
+import { ApiError, getJson, postJson } from '../api.js';
 
 const response = (status, data, headers = {}) => ({
   status,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildTariffDescription, parseTariffDetails } from './tariffDetails.js';
-import { getTariffOptions, mergeTariffData } from './tariffData.js';
+import { buildTariffDescription, parseTariffDetails } from '../tariffDetails.js';
+import { getTariffOptions, mergeTariffData } from '../tariffData.js';
 
 describe('данные карточки тарифа', () => {
   const form = {

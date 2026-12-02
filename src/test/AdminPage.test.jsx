@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { getJson, requestJson } from './api.js';
-import { parseTariffDetails } from './tariffDetails.js';
-import AdminPage from './AdminPage.jsx';
+import { getJson, requestJson } from '../api.js';
+import { parseTariffDetails } from '../tariffDetails.js';
+import AdminPage from '../AdminPage.jsx';
 
-vi.mock('./api.js', () => ({ getJson: vi.fn(), requestJson: vi.fn() }));
+vi.mock('../api.js', () => ({ getJson: vi.fn(), requestJson: vi.fn() }));
 
 const tariff = {
   id: 'tariff-1', name: 'Тест', description: 'Пробный тариф', category: 'MOBILE',

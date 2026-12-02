@@ -3,9 +3,9 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { HelmetProvider } from 'react-helmet-async';
-import App from './App.jsx';
+import App from '../App.jsx';
 
-vi.mock('./Dashboard.jsx', () => ({
+vi.mock('../Dashboard.jsx', () => ({
   default: function MockDashboard() {
     const [initialToken] = useState(() => localStorage.getItem('accessToken'));
     return <div><span>Личный кабинет открыт</span><span data-testid="account-token">{initialToken}</span></div>;

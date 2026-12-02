@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import ProfilePage from './ProfilePage.jsx';
+import ProfilePage from '../ProfilePage.jsx';
 
 const baseProps = {
   hidden: false,

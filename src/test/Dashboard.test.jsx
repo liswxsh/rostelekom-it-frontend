@@ -2,12 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HelmetProvider } from 'react-helmet-async';
-import { ApiError, getJson, postJson } from './api.js';
-import Dashboard from './Dashboard.jsx';
+import { ApiError, getJson, postJson } from '../api.js';
+import Dashboard from '../Dashboard.jsx';
 
-vi.mock('./AdminPage.jsx', () => ({ default: ({ isRoot }) => <div>Админ-панель тест: {isRoot ? 'ROOT' : 'ADMIN'}</div> }));
+vi.mock('../AdminPage.jsx', () => ({ default: ({ isRoot }) => <div>Админ-панель тест: {isRoot ? 'ROOT' : 'ADMIN'}</div> }));
 
-vi.mock('./api.js', async (importOriginal) => ({
+vi.mock('../api.js', async (importOriginal) => ({
   ...(await importOriginal()), getJson: vi.fn(), postJson: vi.fn(),
 }));
 

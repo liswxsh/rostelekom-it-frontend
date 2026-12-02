@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import TariffsPage from './TariffsPage.jsx';
+import TariffsPage from '../TariffsPage.jsx';
 
 const tariffs = [
   { id: '1', name: 'Старт', category: 'MOBILE', price: 350, billingPeriod: 'MONTH', speed: '5 ГБ + 100 минут', features: ['50 SMS'] },
