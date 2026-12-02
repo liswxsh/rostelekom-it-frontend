@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getJson, requestJson } from './api.js';
+import { formatPhone, isValidPhone, normalizePhone } from './phone.js';
 
 function displayName(user) {
   return [user.lastName, user.firstName, user.middleName].filter(Boolean).join(' ') || user.phone;
@@ -15,6 +16,7 @@ function AdminUsers({ isRoot }) {
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [phone, setPhone] = useState('');
+  const [phoneError, setPhoneError] = useState('');
   const [foundUser, setFoundUser] = useState(null);
   const [busy, setBusy] = useState(false);
   const [removingId, setRemovingId] = useState(null);
@@ -41,13 +43,14 @@ function AdminUsers({ isRoot }) {
     setError('');
     setNotice('');
     setFoundUser(null);
-    if (!phone.trim()) {
-      setError('Введите номер телефона.');
+    setPhoneError('');
+    if (!isValidPhone(phone)) {
+      setPhoneError('Введите номер полностью: +7 (999) 000-00-00');
       return;
     }
     setBusy(true);
     try {
-      const user = await getJson(`/api/admin/users/by-phone?phone=${encodeURIComponent(phone.trim())}`, { auth: true });
+      const user = await getJson(`/api/admin/users/by-phone?phone=${encodeURIComponent(normalizePhone(phone))}`, { auth: true });
       setFoundUser(user);
     } catch (requestError) {
       setError(requestError.message || 'Не удалось найти пользователя.');
@@ -86,12 +89,29 @@ function AdminUsers({ isRoot }) {
         <button className="admin-link" type="button" onClick={loadAdmins}>Обновить</button>
       </div>
       {isRoot && (
-        <form className="admin-user-search" onSubmit={findUser}>
+        <form className="admin-user-search" onSubmit={findUser} noValidate>
           <label htmlFor="admin-phone">Найти пользователя по телефону</label>
           <div>
-            <input id="admin-phone" type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+7 (900) 000-00-00" />
+            <input
+              id="admin-phone"
+              type="tel"
+              inputMode="tel"
+              value={phone}
+              onChange={(event) => {
+                setPhone(formatPhone(event.target.value));
+                setPhoneError('');
+                setError('');
+                setFoundUser(null);
+              }}
+              placeholder="+7 (999) 000-00-00"
+              pattern="\+7 \([0-9]{3}\) [0-9]{3}-[0-9]{2}-[0-9]{2}"
+              maxLength={18}
+              aria-invalid={Boolean(phoneError)}
+              aria-describedby={phoneError ? 'admin-phone-error' : undefined}
+            />
             <button type="submit" disabled={busy}>Найти</button>
           </div>
+          {phoneError && <p id="admin-phone-error" className="field-error" role="alert">{phoneError}</p>}
         </form>
       )}
       {error && <p className="admin-message admin-error" role="alert">{error}</p>}

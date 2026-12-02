@@ -23,9 +23,10 @@ describe('управление администраторами', () => {
     const user = userEvent.setup();
     render(<AdminUsers isRoot />);
     await user.type(screen.getByLabelText('Найти пользователя по телефону'), '89001234567');
+    expect(screen.getByLabelText('Найти пользователя по телефону').value).toBe('+7 (900) 123-45-67');
     await user.click(screen.getByRole('button', { name: 'Найти' }));
     await screen.findByText('Петрова Анна');
-    expect(getJson).toHaveBeenCalledWith('/api/admin/users/by-phone?phone=89001234567', { auth: true });
+    expect(getJson).toHaveBeenCalledWith('/api/admin/users/by-phone?phone=%2B79001234567', { auth: true });
 
     await user.click(screen.getByRole('button', { name: 'Назначить администратором' }));
     await waitFor(() => expect(requestJson).toHaveBeenCalledWith('/api/admin/user-id', { method: 'PUT', auth: true }));
@@ -38,6 +39,16 @@ describe('управление администраторами', () => {
     expect(screen.queryByLabelText('Найти пользователя по телефону')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Снять роль' })).toBeNull();
     expect(requestJson).not.toHaveBeenCalled();
+  });
+
+  it('не отправляет поиск с неполным номером', async () => {
+    const user = userEvent.setup();
+    render(<AdminUsers isRoot />);
+    await user.type(screen.getByLabelText('Найти пользователя по телефону'), '900123');
+    await user.click(screen.getByRole('button', { name: 'Найти' }));
+
+    expect(screen.getByText('Введите номер полностью: +7 (999) 000-00-00')).toBeTruthy();
+    expect(getJson).not.toHaveBeenCalledWith(expect.stringContaining('/users/by-phone'), expect.anything());
   });
 
   it('не дублирует главного администратора в результате поиска', async () => {
