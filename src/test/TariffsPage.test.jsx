@@ -12,10 +12,10 @@ const tariffs = [
 ];
 
 const props = {
-  hidden: false, tariffs, subscriptions: [], suspendedSubscriptions: [], activeSubscription: null,
+  hidden: false, tariffs, subscriptions: [], suspendedSubscriptions: [],
   tariffsMessage: '', isTariffsLoading: false, isSubscriptionsLoading: false,
   subscriptionsError: '', submittingTariffId: '', pendingCancellation: null,
-  error: '', notice: '', onSubscribe: vi.fn(), onCancelSuspended: vi.fn(),
+  error: '', notice: '', onSubscribe: vi.fn(), onRequestCancel: vi.fn(), isCancelingTariff: false,
 };
 
 describe('каталог тарифов', () => {
@@ -33,8 +33,8 @@ describe('каталог тарифов', () => {
   it('показывает изменения пакета перед подтверждением смены тарифа', async () => {
     const user = userEvent.setup();
     const onSubscribe = vi.fn();
-    const activeSubscription = { id: 'subscription-1', tariffId: '2', tariffName: 'Детский', status: 'ACTIVE' };
-    render(<TariffsPage {...props} subscriptions={[activeSubscription]} activeSubscription={activeSubscription} onSubscribe={onSubscribe} />);
+    const activeSubscription = { id: 'subscription-1', tariffId: '2', tariffName: 'Детский', tariffCategory: 'MOBILE', status: 'ACTIVE' };
+    render(<TariffsPage {...props} subscriptions={[activeSubscription]} onSubscribe={onSubscribe} />);
     const startCard = screen.getByRole('heading', { name: 'Старт' }).closest('.tariff-card');
     await user.click(within(startCard).getByRole('button', { name: 'Подключить' }));
     const dialog = screen.getByRole('dialog', { name: 'Детский → Старт' });
@@ -42,5 +42,27 @@ describe('каталог тарифов', () => {
     expect(onSubscribe).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole('button', { name: 'Да, изменить' }));
     expect(onSubscribe).toHaveBeenCalledWith(tariffs[0], activeSubscription);
+  });
+
+  it('подключает тариф другой категории без отключения текущего', async () => {
+    const user = userEvent.setup();
+    const onSubscribe = vi.fn();
+    const internet = { id: 'internet-1', name: 'Интернет 500', category: 'INTERNET', price: 700, billingPeriod: 'MONTH' };
+    const mobile = { id: 'subscription-1', tariffId: '2', tariffName: 'Детский', tariffCategory: 'MOBILE', status: 'ACTIVE' };
+    render(<TariffsPage {...props} tariffs={[...tariffs, internet]} subscriptions={[mobile]} onSubscribe={onSubscribe} />);
+    const card = screen.getByRole('heading', { name: 'Интернет 500' }).closest('.tariff-card');
+    await user.click(within(card).getByRole('button', { name: 'Подключить' }));
+    expect(onSubscribe).toHaveBeenCalledWith(internet);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('передаёт приостановленную подписку на подтверждение отмены', async () => {
+    const user = userEvent.setup();
+    const onRequestCancel = vi.fn();
+    const suspended = { id: 'subscription-2', tariffId: '2', tariffName: 'Детский', status: 'SUSPENDED' };
+    render(<TariffsPage {...props} subscriptions={[suspended]} suspendedSubscriptions={[suspended]} onRequestCancel={onRequestCancel} />);
+    const card = screen.getByRole('heading', { name: 'Детский' }).closest('.tariff-card');
+    await user.click(within(card).getByRole('button', { name: 'Отменить ожидание' }));
+    expect(onRequestCancel).toHaveBeenCalledWith(suspended);
   });
 });

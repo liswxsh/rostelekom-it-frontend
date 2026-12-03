@@ -120,6 +120,12 @@
   border-radius: 12px;
   background: #faf8ff;
 }
+.profile-tariff-list { display: grid; gap: 12px; margin-top: 24px; }
+.profile-tariff-list .profile-tariff-placeholder { margin-top: 0; }
+
+.profile-tariff-info { min-width: 0; flex: 1; }
+.profile-tariff-name { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.profile-tariff-name strong { min-width: 0; overflow-wrap: anywhere; }
 
 .profile-tariff-icon {
   display: flex;
@@ -137,6 +143,25 @@
 
 .profile-tariff-placeholder strong { color: #344054; }
 .profile-tariff-placeholder p { margin: 6px 0 0; color: var(--color-text-grey); font-size: 13px; line-height: 1.45; }
+.profile-cancel-tariff {
+  align-self: center;
+  margin-left: auto;
+  padding: 8px 0;
+  border: 0;
+  color: #b42318;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.profile-cancel-tariff:hover:not(:disabled) { text-decoration: underline; }
+.profile-cancel-tariff:disabled { opacity: .6; cursor: default; }
+@media (max-width: 700px) {
+  .profile-tariff-placeholder { flex-wrap: wrap; }
+  .profile-cancel-tariff { margin-left: 48px; }
+}
 .profile-account-number {
   display: block;
   margin-top: 22px;

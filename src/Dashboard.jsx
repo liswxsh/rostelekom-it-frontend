@@ -3,6 +3,7 @@ import { Helmet } from 'react-helmet-async';
 import { ApiError, getJson, postJson } from './api.js';
 import TariffsPage from './TariffsPage.jsx';
 import ProfilePage from './ProfilePage.jsx';
+import CancelTariffDialog from './CancelTariffDialog.jsx';
 import SpeedTestPage from './SpeedTestPage.jsx';
 import AdminPage from './AdminPage.jsx';
 import { mergeTariffData } from './tariffData.js';
@@ -84,6 +85,9 @@ function Dashboard({ onLogout }) {
   const [subscriptionsError, setSubscriptionsError] = useState('');
   const [submittingTariffId, setSubmittingTariffId] = useState('');
   const [pendingCancellation, setPendingCancellation] = useState(null);
+  const [cancelTarget, setCancelTarget] = useState(null);
+  const [cancelError, setCancelError] = useState('');
+  const [isCancelingTariff, setIsCancelingTariff] = useState(false);
   const reconcilingSwitchRef = useRef(false);
   const [profile, setProfile] = useState(null);
   const [account, setAccount] = useState(undefined);
@@ -335,23 +339,45 @@ function Dashboard({ onLogout }) {
     }
   };
 
-  const cancelSuspendedTariff = async (subscription) => {
-    if (submittingTariffId) return;
-    setSubmittingTariffId(subscription.tariffId);
-    setError('');
-    setNotice('');
+  const cancelTariff = async () => {
+    if (!cancelTarget || isCancelingTariff) return;
+    const subscription = cancelTarget;
+    setIsCancelingTariff(true);
+    setCancelError('');
     try {
-      await postJson(`/api/services/subscriptions/${subscription.id}/cancel?immediate=true`, undefined, { auth: true });
+      const canceled = await postJson(`/api/services/subscriptions/${subscription.id}/cancel?immediate=true`, undefined, { auth: true });
+      setSubscriptions((current) => current.map((item) => item.id === subscription.id ? canceled : item));
       const savedSwitch = getPendingTariffSwitch();
-      if (savedSwitch?.nextTariffId === subscription.tariffId && savedSwitch.userId === subscription.userId) {
+      if (savedSwitch?.userId === subscription.userId &&
+          (savedSwitch.nextTariffId === subscription.tariffId || savedSwitch.previousId === subscription.id)) {
         localStorage.removeItem(PENDING_TARIFF_SWITCH_KEY);
+        setPendingCancellation(null);
       }
-      await loadSubscriptions();
-      setNotice(`Ожидание оплаты тарифа «${subscription.tariffName}» отменено.`);
+      setCancelTarget(null);
+      setNotice(`Тариф «${subscription.tariffName}» отменён. Новых списаний не будет.`);
+      setError('');
+      await Promise.allSettled([loadSubscriptions(), loadData(false)]);
     } catch (requestError) {
-      handleError(requestError);
+      if (requestError instanceof ApiError && requestError.status === 401) handleError(requestError);
+      else {
+        const latest = await loadSubscriptions();
+        if (latest?.some((item) => item.id === subscription.id && item.status === 'CANCELED')) {
+          const savedSwitch = getPendingTariffSwitch();
+          if (savedSwitch?.userId === subscription.userId &&
+              (savedSwitch.nextTariffId === subscription.tariffId || savedSwitch.previousId === subscription.id)) {
+            localStorage.removeItem(PENDING_TARIFF_SWITCH_KEY);
+            setPendingCancellation(null);
+          }
+          setCancelTarget(null);
+          setNotice(`Тариф «${subscription.tariffName}» отменён. Новых списаний не будет.`);
+          setError('');
+          await loadData(false);
+        } else {
+          setCancelError(requestError.message || 'Не удалось отменить тариф. Попробуйте ещё раз.');
+        }
+      }
     } finally {
-      setSubmittingTariffId('');
+      setIsCancelingTariff(false);
     }
   };
 
@@ -588,7 +614,6 @@ function Dashboard({ onLogout }) {
   const displayName = profile?.firstName || profile?.username || '';
   const activeSubscriptions = subscriptions.filter((subscription) => subscription.status === 'ACTIVE')
     .sort((first, second) => new Date(second.createdAt) - new Date(first.createdAt));
-  const activeSubscription = activeSubscriptions[0];
   const suspendedSubscriptions = subscriptions.filter((subscription) => subscription.status === 'SUSPENDED');
 
   return (
@@ -769,7 +794,6 @@ function Dashboard({ onLogout }) {
         tariffs={tariffs}
         subscriptions={subscriptions}
         suspendedSubscriptions={suspendedSubscriptions}
-        activeSubscription={activeSubscription}
         tariffsMessage={tariffsMessage}
         isTariffsLoading={isTariffsLoading}
         isSubscriptionsLoading={isSubscriptionsLoading}
@@ -779,17 +803,29 @@ function Dashboard({ onLogout }) {
         error={error}
         notice={notice}
         onSubscribe={subscribeToTariff}
-        onCancelSuspended={cancelSuspendedTariff}
+        onRequestCancel={(subscription) => { setCancelError(''); setCancelTarget(subscription); }}
+        isCancelingTariff={isCancelingTariff}
       />
 
       <ProfilePage
         hidden={currentPage !== 'profile'}
         profile={profile}
         account={account}
-        activeSubscription={activeSubscription}
+        activeSubscriptions={activeSubscriptions}
         suspendedSubscriptions={suspendedSubscriptions}
         isSubscriptionsLoading={isSubscriptionsLoading}
         subscriptionsError={subscriptionsError}
+        notice={notice}
+        onRequestCancel={(subscription) => { setCancelError(''); setCancelTarget(subscription); }}
+        isCancelingTariff={isCancelingTariff}
+      />
+      <CancelTariffDialog
+        subscription={cancelTarget}
+        tariff={tariffs.find((item) => item.id === cancelTarget?.tariffId)}
+        busy={isCancelingTariff}
+        error={cancelError}
+        onClose={() => { if (!isCancelingTariff) setCancelTarget(null); }}
+        onConfirm={cancelTariff}
       />
       {currentPage === 'speedtest' && <SpeedTestPage key={profile?.id || 'loading'} userId={profile?.id} />}
       {currentPage === 'admin' && adminAccess === 'checking' && <main className="dashboard-main"><p>Проверяем доступ к админке…</p></main>}

@@ -5,9 +5,9 @@ import { getTariffOptions, allowanceText, allowanceChange,
 import './TariffsPage.css';
 
 function TariffsPage({
-  hidden, tariffs, subscriptions, suspendedSubscriptions, activeSubscription,
+  hidden, tariffs, subscriptions, suspendedSubscriptions,
   tariffsMessage, isTariffsLoading, isSubscriptionsLoading, subscriptionsError,
-  submittingTariffId, pendingCancellation, error, notice, onSubscribe, onCancelSuspended,
+  submittingTariffId, pendingCancellation, error, notice, onSubscribe, onRequestCancel, isCancelingTariff,
 }) {
   const [tariffIndex, setTariffIndex] = useState(0);
   const [switchTarget, setSwitchTarget] = useState(null);
@@ -19,7 +19,8 @@ function TariffsPage({
     }
   }, [switchTarget]);
 
-  const currentOptions = getTariffOptions(activeSubscription, tariffs);
+  const switchFrom = subscriptions.find((item) => item.status === 'ACTIVE' && item.tariffCategory === switchTarget?.category);
+  const currentOptions = getTariffOptions(switchFrom, tariffs);
   const selectedOptions = getTariffOptions(switchTarget, tariffs);
   const currentFeatures = currentOptions?.features || [];
   const selectedFeatures = selectedOptions?.features || [];
@@ -73,6 +74,7 @@ function TariffsPage({
               {tariffs.map((tariff) => {
                 const connected = subscriptions.find((item) => item.tariffId === tariff.id && item.status === 'ACTIVE');
                 const suspended = suspendedSubscriptions.find((item) => item.tariffId === tariff.id);
+                const currentInCategory = subscriptions.find((item) => item.status === 'ACTIVE' && item.tariffCategory === tariff.category);
                 return <article className={`tariff-card tariff-${tariff.accent || TARIFF_ACCENTS[tariff.name] || TARIFF_CATEGORY_ACCENTS[tariff.category] || 'purple'}`} key={tariff.id || tariff.name}>
                   <p className="card-label">{TARIFF_CATEGORY_LABELS[tariff.category] || 'Тариф'}</p>
                   <h2>{tariff.name}</h2>
@@ -89,20 +91,27 @@ function TariffsPage({
                   </div>
                   {suspended ? (
                     <div className="tariff-card-actions">
-                      <span>Ожидает оплаты</span>
-                      <button className="tariff-button" type="button" disabled={Boolean(submittingTariffId)} onClick={() => onCancelSuspended(suspended)}>
-                        {submittingTariffId === tariff.id ? 'Отменяем…' : 'Отменить ожидание'}
+                      <span className="tariff-card-state">Ожидает оплаты</span>
+                      <button className="tariff-button tariff-button--cancel" type="button" disabled={Boolean(submittingTariffId) || isCancelingTariff} onClick={() => onRequestCancel(suspended)}>
+                        Отменить ожидание
                       </button>
                     </div>
                   ) : (
-                    <button
-                      className="tariff-button"
-                      type="button"
-                      disabled={!tariff.id || Boolean(submittingTariffId) || isSubscriptionsLoading || Boolean(subscriptionsError) || Boolean(connected) || Boolean(pendingCancellation)}
-                      onClick={() => activeSubscription ? setSwitchTarget(tariff) : onSubscribe(tariff)}
-                    >
-                      {connected ? 'Подключён' : submittingTariffId === tariff.id ? 'Подключаем…' : 'Подключить'}
-                    </button>
+                    <div className="tariff-card-actions">
+                      {connected && <span className="tariff-card-state">Подключён</span>}
+                      {connected ? (
+                        <button className="tariff-button tariff-button--cancel" type="button" disabled={Boolean(submittingTariffId) || isCancelingTariff || Boolean(pendingCancellation)} onClick={() => onRequestCancel(connected)}>Отменить тариф</button>
+                      ) : (
+                        <button
+                          className="tariff-button"
+                          type="button"
+                          disabled={!tariff.id || Boolean(submittingTariffId) || isCancelingTariff || isSubscriptionsLoading || Boolean(subscriptionsError) || Boolean(pendingCancellation)}
+                          onClick={() => currentInCategory ? setSwitchTarget(tariff) : onSubscribe(tariff)}
+                        >
+                          {submittingTariffId === tariff.id ? 'Подключаем…' : 'Подключить'}
+                        </button>
+                      )}
+                    </div>
                   )}
                 </article>
               })}
@@ -120,11 +129,11 @@ function TariffsPage({
         )}
       </main>
 
-      {switchTarget && activeSubscription && (
+      {switchTarget && switchFrom && (
         <dialog ref={switchDialogRef} className="tariff-switch-dialog" onClose={() => setSwitchTarget(null)} aria-labelledby="tariff-switch-title">
           <button className="tariff-switch-close" type="button" aria-label="Закрыть" onClick={() => setSwitchTarget(null)}>×</button>
           <p className="card-label">Смена тарифа</p>
-          <h2 id="tariff-switch-title">{activeSubscription.tariffName} → {switchTarget.name}</h2>
+          <h2 id="tariff-switch-title">{switchFrom.tariffName} → {switchTarget.name}</h2>
           <div className="tariff-switch-comparison">
             {[
               ['Гигабайты', 'gigabytes', 'ГБ'],
@@ -160,7 +169,7 @@ function TariffsPage({
             <button type="button" onClick={() => {
               const nextTariff = switchTarget;
               setSwitchTarget(null);
-              onSubscribe(nextTariff, activeSubscription);
+              onSubscribe(nextTariff, switchFrom);
             }}>Да, изменить</button>
           </div>
         </dialog>

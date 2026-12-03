@@ -1,0 +1,35 @@
+.cancel-tariff-dialog {
+  width: min(520px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  padding: 28px;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 20px;
+  color: #101828;
+  background: #fff;
+  font: inherit;
+  box-shadow: 0 24px 70px rgb(16 24 40 / 20%);
+}
+
+.cancel-tariff-dialog::backdrop { background: rgb(16 24 40 / 58%); }
+.cancel-tariff-dialog h2 { margin: 4px 0 22px; font-size: 28px; }
+.cancel-tariff-details { display: grid; gap: 12px; }
+.cancel-tariff-details > div { display: flex; justify-content: space-between; gap: 16px; padding-bottom: 12px; border-bottom: 1px solid #eef0f3; }
+.cancel-tariff-details span { color: #667085; }
+.cancel-tariff-details strong { text-align: right; }
+.cancel-tariff-features { margin-top: 20px; }
+.cancel-tariff-features ul { margin: 10px 0 0; padding-left: 20px; color: #475467; line-height: 1.6; }
+.cancel-tariff-warning { margin: 22px 0 0; padding: 14px; border-radius: 10px; color: #9f1d1d; background: #fde8e8; line-height: 1.5; }
+.cancel-tariff-error { color: #9f1d1d; font-weight: 700; }
+.cancel-tariff-question { margin: 22px 0 12px; font-weight: 700; }
+.cancel-tariff-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.cancel-tariff-actions button { min-height: 44px; padding: 10px 16px; border: 1px solid #d8dce5; border-radius: 10px; background: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.cancel-tariff-actions .cancel-tariff-confirm { border-color: #b42318; color: #fff; background: #b42318; }
+.cancel-tariff-actions button:disabled { opacity: .6; cursor: default; }
+
+@media (max-width: 560px) {
+  .cancel-tariff-dialog { padding: 22px 18px; }
+  .cancel-tariff-details > div { flex-direction: column; gap: 4px; }
+  .cancel-tariff-details strong { text-align: left; }
+  .cancel-tariff-actions { flex-direction: column; }
+}

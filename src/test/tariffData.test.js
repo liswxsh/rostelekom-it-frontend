@@ -39,8 +39,14 @@ describe('данные карточки тарифа', () => {
   });
 
   it('подставляет старые локальные данные для существующего тарифа', () => {
-    const tariff = mergeTariffData({ name: 'Старт', price: 350, billingPeriod: 'MONTH' });
+    const tariff = mergeTariffData({ name: 'Старт', category: 'MOBILE', price: 350, billingPeriod: 'MONTH' });
     expect(tariff.speed).toBe('5 ГБ + 100 минут');
     expect(tariff.features).toContain('50 SMS');
+  });
+
+  it('не подставляет мобильный пакет интернет-тарифу с таким же названием', () => {
+    const tariff = mergeTariffData({ name: 'Старт', category: 'INTERNET', price: 350, billingPeriod: 'MONTH' });
+    expect(tariff.speed).toBe('');
+    expect(tariff.features).toEqual([]);
   });
 });

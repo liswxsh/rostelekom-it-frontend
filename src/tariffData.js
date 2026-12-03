@@ -110,7 +110,9 @@ const TARIFFS = [
 ];
 
 function mergeTariffData(apiTariff) {
-  const localTariff = TARIFFS.find((tariff) => tariff.name === apiTariff.name) || {};
+  const localTariff = apiTariff.category === 'MOBILE'
+    ? TARIFFS.find((tariff) => tariff.name === apiTariff.name) || {}
+    : {};
   const details = parseTariffDetails(apiTariff.description || '');
   const hasDetails = details.speed || details.features.length > 0;
   return {

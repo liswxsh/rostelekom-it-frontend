@@ -171,4 +171,44 @@ describe('личный кабинет', () => {
     expect(postJson).not.toHaveBeenCalled();
     expect(within(document.querySelector('.tariffs-page')).getByText(/Недостаточно средств/)).toBeTruthy();
   });
+
+  it('показывает условия отмены и отключает тариф только после подтверждения', async () => {
+    const user = userEvent.setup();
+    const tariff = { id: 'tariff-1', name: 'Старт', category: 'MOBILE', price: 350, currency: 'RUB', billingPeriod: 'MONTH', active: true, description: 'Тариф для связи\nПакет: 5 ГБ + 100 минут\nВозможности:\n- 50 SMS' };
+    const subscription = { id: 'subscription-1', userId: 'user-1', tariffId: 'tariff-1', tariffName: 'Старт', tariffCategory: 'MOBILE', price: 350, currency: 'RUB', billingPeriod: 'MONTH', status: 'ACTIVE', nextChargeAt: '2026-12-10T12:00:00Z', createdAt: '2026-12-01T12:00:00Z' };
+    let currentSubscription = subscription;
+    getJson.mockImplementation((path) => {
+      if (path === '/api/users/me') return Promise.resolve({ id: 'user-1', firstName: 'Елизавета' });
+      if (path === '/api/billing/accounts/me') return Promise.resolve(account);
+      if (path.includes('/transactions')) return Promise.resolve({ content: [] });
+      if (path.includes('/subscriptions/my')) return Promise.resolve({ content: [currentSubscription] });
+      if (path.includes('/tariffs?')) return Promise.resolve({ content: [tariff] });
+      throw new Error(`Неожиданный запрос: ${path}`);
+    });
+    postJson.mockImplementation((path) => {
+      if (path === '/api/services/subscriptions/subscription-1/cancel?immediate=true') {
+        currentSubscription = { ...subscription, status: 'CANCELED' };
+        return Promise.resolve(currentSubscription);
+      }
+      throw new Error(`Неожиданный запрос: ${path}`);
+    });
+
+    renderDashboard();
+    await screen.findByText('Текущий баланс');
+    await user.click(screen.getByRole('button', { name: 'Открыть профиль' }));
+    await user.click(within(document.querySelector('.profile-page')).getByRole('button', { name: 'Отменить тариф' }));
+    const dialog = screen.getByRole('dialog', { name: 'Старт' });
+    expect(within(dialog).getByText(/деньги не возвращаются/)).toBeTruthy();
+    expect(within(dialog).getByText('5 ГБ + 100 минут')).toBeTruthy();
+    expect(postJson).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Оставить тариф' }));
+    expect(postJson).not.toHaveBeenCalled();
+    await user.click(within(document.querySelector('.profile-page')).getByRole('button', { name: 'Отменить тариф' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Старт' })).getByRole('button', { name: 'Да, отменить' }));
+    await waitFor(() => expect(postJson).toHaveBeenCalledWith(
+      '/api/services/subscriptions/subscription-1/cancel?immediate=true', undefined, { auth: true },
+    ));
+    expect(await within(document.querySelector('.profile-page')).findByText(/Новых списаний не будет/)).toBeTruthy();
+    expect(within(document.querySelector('.profile-page')).getByText('Не подключён')).toBeTruthy();
+  });
 });

@@ -2,22 +2,12 @@ import { formatMoney, formatDate, formatProfilePhone } from './formatters.js';
 import './ProfilePage.css';
 
 function ProfilePage({
-  hidden, profile, account, activeSubscription, suspendedSubscriptions,
-  isSubscriptionsLoading, subscriptionsError,
+  hidden, profile, account, activeSubscriptions, suspendedSubscriptions,
+  isSubscriptionsLoading, subscriptionsError, notice, onRequestCancel, isCancelingTariff,
 }) {
   const fullName = [profile?.lastName, profile?.firstName, profile?.middleName]
     .filter(Boolean)
     .join(' ') || 'Имя пользователя';
-  const tariffStatus = subscriptionsError
-    ? { label: 'Недоступно', color: 'neutral' }
-    : isSubscriptionsLoading
-      ? { label: 'Загружаем', color: 'neutral' }
-      : activeSubscription
-        ? { label: 'Подключён', color: 'active' }
-        : suspendedSubscriptions.length
-          ? { label: 'Приостановлен', color: 'suspended' }
-          : { label: 'Не подключён', color: 'neutral' };
-
   return (
       <main className="dashboard-main profile-page" hidden={hidden}>
         <div className="profile-heading">
@@ -27,6 +17,8 @@ function ProfilePage({
             <p>Здесь можно посмотреть данные вашего аккаунта.</p>
           </div>
         </div>
+
+        {notice && <div className="dashboard-alert success-alert" role="status">{notice}</div>}
 
         <section className="profile-summary">
           <div className="profile-large-avatar" aria-hidden="true">
@@ -46,36 +38,49 @@ function ProfilePage({
           <section className="profile-card">
             <p className="card-label">Тариф</p>
             <div className="profile-tariff-heading">
-              <h2>Текущий тариф</h2>
-              <span className={`profile-tariff-status profile-tariff-status-${tariffStatus.color}`}>
-                {tariffStatus.label}
-              </span>
+              <h2>Мои тарифы</h2>
             </div>
             {subscriptionsError ? (
               <p className="profile-muted">{subscriptionsError}</p>
             ) : isSubscriptionsLoading ? (
               <p className="profile-muted">Проверяем подключённые тарифы…</p>
-            ) : activeSubscription ? (
-              <div className="profile-tariff-placeholder">
-                <span className="profile-tariff-icon">⌁</span>
-                <div>
-                  <strong>{activeSubscription.tariffName}</strong>
-                  <p>{formatMoney(activeSubscription.price, activeSubscription.currency)} {activeSubscription.billingPeriod === 'MINUTE' ? 'в минуту' : 'в месяц'} · Следующее списание {formatDate(activeSubscription.nextChargeAt)}</p>
-                </div>
-              </div>
-            ) : suspendedSubscriptions.length > 0 ? (
-              <div className="profile-tariff-placeholder">
-                <span className="profile-tariff-icon">!</span>
-                <div>
-                  <strong>Оплаченного тарифа пока нет</strong>
-                  <p>Ожидают оплаты: {suspendedSubscriptions.map((item) => item.tariffName).join(', ')}. Отмените ненужные тарифы на странице тарифов.</p>
-                </div>
+            ) : activeSubscriptions.length > 0 || suspendedSubscriptions.length > 0 ? (
+              <div className="profile-tariff-list">
+                {activeSubscriptions.map((subscription) => (
+                  <div className="profile-tariff-placeholder" key={subscription.id}>
+                    <span className="profile-tariff-icon">⌁</span>
+                    <div className="profile-tariff-info">
+                      <div className="profile-tariff-name">
+                        <strong>{subscription.tariffName}</strong>
+                        <span className="profile-tariff-status profile-tariff-status-active">Подключён</span>
+                      </div>
+                      <p>{formatMoney(subscription.price, subscription.currency)} {subscription.billingPeriod === 'MINUTE' ? 'в минуту' : 'в месяц'}{subscription.nextChargeAt ? ` · Следующее списание ${formatDate(subscription.nextChargeAt)}` : ''}</p>
+                    </div>
+                    <button className="profile-cancel-tariff" type="button" disabled={isCancelingTariff} onClick={() => onRequestCancel(subscription)}>Отменить тариф</button>
+                  </div>
+                ))}
+                {suspendedSubscriptions.map((subscription) => (
+                  <div className="profile-tariff-placeholder" key={subscription.id}>
+                    <span className="profile-tariff-icon">!</span>
+                    <div className="profile-tariff-info">
+                      <div className="profile-tariff-name">
+                        <strong>{subscription.tariffName}</strong>
+                        <span className="profile-tariff-status profile-tariff-status-suspended">Приостановлен</span>
+                      </div>
+                      <p>Ожидает оплаты · {formatMoney(subscription.price, subscription.currency)} {subscription.billingPeriod === 'MINUTE' ? 'в минуту' : 'в месяц'}</p>
+                    </div>
+                    <button className="profile-cancel-tariff" type="button" disabled={isCancelingTariff} onClick={() => onRequestCancel(subscription)}>Отменить тариф</button>
+                  </div>
+                ))}
               </div>
             ) : (
               <div className="profile-tariff-placeholder">
                 <span className="profile-tariff-icon">⌁</span>
-                <div>
-                  <strong>Здесь появится ваш тариф</strong>
+                <div className="profile-tariff-info">
+                  <div className="profile-tariff-name">
+                    <strong>Здесь появится ваш тариф</strong>
+                    <span className="profile-tariff-status profile-tariff-status-neutral">Не подключён</span>
+                  </div>
                   <p>Название, стоимость и дата следующего списания будут отображаться после подключения.</p>
                 </div>
               </div>
