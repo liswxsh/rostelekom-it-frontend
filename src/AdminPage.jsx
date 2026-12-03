@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getJson, requestJson } from './api.js';
 import { formatMoney } from './formatters.js';
-import { mergeTariffData } from './tariffData.js';
+import { mergeTariffData, TARIFF_CATEGORY_LABELS } from './tariffData.js';
 import { ACCENT_LABELS, buildTariffDescription } from './tariffDetails.js';
 import AdminUsers from './AdminUsers.jsx';
 import './AdminPage.css';
 
-const EMPTY_FORM = { name: '', description: '', speed: '', features: '', accent: 'purple', price: '', billingPeriod: 'MONTH' };
+const EMPTY_FORM = { name: '', description: '', speed: '', features: '', accent: 'purple', category: 'MOBILE', price: '', billingPeriod: 'MONTH' };
 const PERIODS = { MONTH: 'в месяц', MINUTE: 'в минуту' };
 
 function AdminPage({ isRoot = false, onTariffsChanged }) {
@@ -33,7 +33,7 @@ function AdminPage({ isRoot = false, onTariffsChanged }) {
   const loadTariffs = useCallback(async (pageNumber) => {
     setLoading(true);
     try {
-      const data = await getJson(`/api/services/tariffs/all?category=MOBILE&page=${pageNumber}&size=50&sort=createdAt,desc`, { auth: true });
+      const data = await getJson(`/api/services/tariffs/all?page=${pageNumber}&size=50&sort=createdAt,desc`, { auth: true });
       const pages = Math.max(1, data.page?.totalPages || 1);
       if (pageNumber >= pages && pageNumber > 0) {
         setPage(pages - 1);
@@ -76,6 +76,7 @@ function AdminPage({ isRoot = false, onTariffsChanged }) {
       speed: details.speed,
       features: details.features.join('\n'),
       accent: details.accent,
+      category: tariff.category,
       price: String(tariff.price),
       billingPeriod: tariff.billingPeriod,
     });
@@ -107,7 +108,7 @@ function AdminPage({ isRoot = false, onTariffsChanged }) {
     setError('');
     setNotice('');
     try {
-      const body = { name, description, category: 'MOBILE', price };
+      const body = { name, description, category: form.category, price };
       if (!editingId) body.billingPeriod = form.billingPeriod;
       await requestJson(editingId ? `/api/services/tariffs/${editingId}` : '/api/services/tariffs', {
         method: editingId ? 'PATCH' : 'POST', body, auth: true,
@@ -166,11 +167,16 @@ function AdminPage({ isRoot = false, onTariffsChanged }) {
 
       <section className="admin-card" aria-labelledby="admin-form-title">
         <div className="admin-section-heading">
-          <div><p className="eyebrow">Мобильная связь</p><h2 id="admin-form-title">{editingId ? 'Изменить тариф' : 'Новый тариф'}</h2></div>
+          <div><p className="eyebrow">{TARIFF_CATEGORY_LABELS[form.category]}</p><h2 id="admin-form-title">{editingId ? 'Изменить тариф' : 'Новый тариф'}</h2></div>
           {editingId && <button type="button" className="admin-link" onClick={resetForm}>Отменить изменение</button>}
         </div>
         <div className="admin-editor">
         <form className="admin-form" onSubmit={saveTariff}>
+          <label>Тип связи
+            <select name="category" value={form.category} onChange={changeField}>
+              {Object.entries(TARIFF_CATEGORY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
           <label>Название
             <input name="name" value={form.name} onChange={changeField} maxLength="100" placeholder="Например, Базовый" required aria-invalid={Boolean(fieldErrors.name)} />
             {fieldErrors.name && <small role="alert">{fieldErrors.name}</small>}
@@ -207,7 +213,7 @@ function AdminPage({ isRoot = false, onTariffsChanged }) {
         <div className="admin-preview">
           <p className="eyebrow">Так будет выглядеть в каталоге</p>
           <article className={`tariff-card tariff-${form.accent}`} aria-label="Предпросмотр тарифа">
-            <p className="card-label">Мобильная связь</p>
+            <p className="card-label">{TARIFF_CATEGORY_LABELS[form.category]}</p>
             <h2>{form.name.trim() || 'Название тарифа'}</h2>
             <p className="tariff-description">{form.description.trim() || 'Короткое описание тарифа.'}</p>
             <strong className="tariff-speed">{form.speed.trim() || '10 ГБ + 200 минут'}</strong>
@@ -227,7 +233,7 @@ function AdminPage({ isRoot = false, onTariffsChanged }) {
           <div className="admin-tariff-list">
             {tariffs.map((tariff) => (
               <div className="admin-tariff" key={tariff.id}>
-                <div><strong>{tariff.name}</strong><p>Мобильная связь · {formatMoney(tariff.price, tariff.currency)} {PERIODS[tariff.billingPeriod] || tariff.billingPeriod}</p></div>
+                <div><strong>{tariff.name}</strong><p>{TARIFF_CATEGORY_LABELS[tariff.category] || tariff.category} · {formatMoney(tariff.price, tariff.currency)} {PERIODS[tariff.billingPeriod] || tariff.billingPeriod}</p></div>
                 <span className={tariff.active ? 'admin-badge active' : 'admin-badge'}>{tariff.active ? 'Активен' : 'В архиве'}</span>
                 <div className="admin-tariff-actions">
                   <button type="button" onClick={() => editTariff(tariff)} disabled={saving}>Изменить</button>

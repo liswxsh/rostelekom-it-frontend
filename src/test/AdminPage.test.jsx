@@ -20,12 +20,12 @@ describe('админка тарифов', () => {
     requestJson.mockResolvedValue({});
   });
 
-  it('показывает только мобильные тарифы и создаёт карточку с деталями', async () => {
+  it('показывает тарифы всех категорий и создаёт карточку с деталями', async () => {
     const user = userEvent.setup();
     render(<AdminPage onTariffsChanged={vi.fn()} />);
     await screen.findByText('Тест');
-    expect(getJson).toHaveBeenCalledWith(expect.stringContaining('category=MOBILE'), { auth: true });
-    expect(screen.queryByLabelText('Категория')).toBeNull();
+    expect(getJson).toHaveBeenCalledWith(expect.not.stringContaining('category='), { auth: true });
+    expect(screen.getByLabelText('Тип связи').value).toBe('MOBILE');
 
     await user.type(screen.getByLabelText('Название'), 'Новый тариф');
     await user.type(screen.getByLabelText('Цена, ₽'), '650');
@@ -45,6 +45,21 @@ describe('админка тарифов', () => {
       description: 'Для ежедневной связи', speed: '20 ГБ + 300 минут',
       features: ['100 SMS', 'Защита от спама'], accent: 'orange',
     });
+  });
+
+  it('создаёт интернет-тариф в выбранной категории и показывает её в предпросмотре', async () => {
+    const user = userEvent.setup();
+    render(<AdminPage onTariffsChanged={vi.fn()} />);
+    await screen.findByText('Тест');
+    await user.selectOptions(screen.getByLabelText('Тип связи'), 'INTERNET');
+    await user.type(screen.getByLabelText('Название'), 'Домашний интернет');
+    await user.type(screen.getByLabelText('Цена, ₽'), '700');
+    await user.type(screen.getByLabelText('Пакет'), '500 Мбит/с');
+    await user.type(screen.getByLabelText('Возможности — по одной на строке'), 'Wi-Fi роутер');
+    expect(within(screen.getByLabelText('Предпросмотр тарифа')).getByText('Интернет')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Создать тариф' }));
+    await waitFor(() => expect(requestJson).toHaveBeenCalledWith('/api/services/tariffs',
+      expect.objectContaining({ body: expect.objectContaining({ category: 'INTERNET' }) })));
   });
 
   it('не создаёт тариф без пакета и возможностей', async () => {
